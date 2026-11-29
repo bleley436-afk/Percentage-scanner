@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Deriv Volatility Digit Scanner</title>
+<style>
+  :root {
+    --bg: #070b14;
+    --card: #0e1626;
+    --card-2: #141f36;
+    --border: rgba(148, 163, 184, 0.16);
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+    --accent: #10b981;
+    --accent-2: #38bdf8;
+    --warn: #f59e0b;
+    --err: #ef4444;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.5;
+    padding: 16px;
+  }
+  .wrap { max-width: 920px; margin: 0 auto; }
+  .header {
+    background: linear-gradient(135deg, #0f1c33, #0b1322);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 18px;
+    margin-bottom: 14px;
+  }
+  .title { font-size: 1.25rem; font-weight: 700; }
+  .sub { color: var(--muted); font-size: 0.88rem; margin-top: 4px; }
+  .pills { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .pill {
+    padding: 6px 12px;
+    border-radius: 999px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    background: rgba(16, 185, 129, 0.14);
+    color: #34d399;
+    border: 1px solid rgba(16, 185, 129, 0.35);
+  }
+  .pill.sim {
+    background: rgba(56, 189, 248, 0.14);
+    color: #7dd3fc;
+    border-color: rgba(56, 189, 248, 0.35);
+  }
+  .panel {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 16px;
+    margin-bottom: 14px;
+  }
+  label {
+    display: block;
+    font-size: 0.75rem;
+    letter-spacing: 0.06em;
+    color: var(--muted);
+    margin-bottom: 6px;
+    font-weight: 700;
+  }
+  input, select {
+    width: 100%;
+    padding: 11px 12px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: var(--card-2);
+    color: var(--text);
+    font-size: 0.95rem;
+    margin-bottom: 12px;
+  }
+  button {
+    width: 100%;
+    padding: 12px 16px;
+    border: none;
+    border-radius: 12px;
+    font-size: 0.95rem;
+    font-weight: 700;
+    cursor: pointer;
+    background: linear-gradient(90deg, #10b981, #2dd4bf);
+    color: #041016;
+  }
+  .log {
+    margin-top: 12px;
+    background: #050811;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 10px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.78rem;
+    max-height: 170px;
+    overflow-y: auto;
+    color: #cbd5e1;
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 10px;
+    margin-top: 10px;
+  }
+  .m-card {
+    background: var(--card-2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 10px;
+    cursor: pointer;
+  }
+  .m-card.active { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+  .m-top { display: flex; justify-content: space-between; font-weight: 700; font-size: 0.88rem; }
+  .m-buf { font-size: 0.75rem; color: var(--muted); margin-top: 4px; }
+  .digits {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 8px;
+    margin-top: 12px;
+  }
+  .d-box {
+    background: var(--card-2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 8px;
+    text-align: center;
+  }
+  .d-num { font-size: 1.1rem; font-weight: 800; }
+  .d-pct { font-size: 0.82rem; color: #34d399; font-weight: 600; }
+  .d-cnt { font-size: 0.72rem; color: var(--muted); }
+  .spot-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: var(--card-2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 12px;
+    margin-top: 12px;
+  }
+  .quote { font-size: 1.4rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="header">
+    <div class="title">Deriv Volatility Digit Scanner</div>
+    <div class="sub">Real-time last-digit frequency engine across Synthetic Volatility Indices (25 / 50 / 100 / 150 ticks)</div>
+    <div class="pills">
+      <span id="statusPill" class="pill sim">Connecting...</span>
+      <span id="hbPill" class="pill sim">Heartbeat: Waiting...</span>
+    </div>
+  </div>
+
+  <div class="panel">
+    <label for="appIdInput">DERIV APP ID (ALPHANUMERIC)</label>
+    <input id="appIdInput" type="text" value="355VCbPk35SyQx1THkVY9" autocomplete="off" />
+
+    <label for="endpointSelect">WEBSOCKET SERVER ENDPOINT</label>
+    <select id="endpointSelect">
+      <option value="wss://api.derivws.com/trading/v1/options/ws/public" selected>Public Market Data (api.derivws.com)</option>
+      <option value="wss://ws.derivws.com/websockets/v3">Classic v3 (ws.derivws.com)</option>
+      <option value="wss://ws.binaryws.com/websockets/v3">Backup v3 (ws.binaryws.com)</option>
+    </select>
+
+    <button id="connectBtn" type="button">Connect / Apply</button>
+
+    <div class="spot-row">
+      <div>
+        <div id="activeMarketTitle" style="font-weight:700;">Volatility 100 Index (R_100)</div>
+        <div id="activeTickMeta" style="font-size:0.8rem;color:var(--muted);">Waiting for tick...</div>
+      </div>
+      <div style="text-align:right;">
+        <div id="activeQuote" class="quote">--</div>
+        <div id="lastDigitBadge" style="font-size:0.82rem;color:#34d399;font-weight:700;">Last Digit: -</div>
+      </div>
+    </div>
+
+    <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap;">
+      <button id="w25" type="button" style="flex:1;min-width:70px;padding:8px;font-size:0.82rem;">25 Ticks</button>
+      <button id="w50" type="button" style="flex:1;min-width:70px;padding:8px;font-size:0.82rem;">50 Ticks</button>
+      <button id="w100" type="button" style="flex:1;min-width:70px;padding:8px;font-size:0.82rem;">100 Ticks</button>
+      <button id="w150" type="button" style="flex:1;min-width:70px;padding:8px;font-size:0.82rem;">150 Ticks</button>
+    </div>
+
+    <div id="digitGrid" class="digits"></div>
+    <div id="logBox" class="log"></div>
+  </div>
+
+  <div class="panel">
+    <label>SYNTHETIC VOLATILITY INDICES (150-TICK BUFFER)</label>
+    <div id="marketGrid" class="grid"></div>
+  </div>
+</div>
+
+<script>
+const MARKETS = [
+  { symbol: "R_10", label: "Vol 10" },
+  { symbol: "R_25", label: "Vol 25" },
+  { symbol: "R_50", label: "Vol 50" },
+  { symbol: "R_75", label: "Vol 75" },
+  { symbol: "R_100", label: "Vol 100" },
+  { symbol: "1HZ10V", label: "Vol 10 (1s)" },
+  { symbol: "1HZ25V", label: "Vol 25 (1s)" },
+  { symbol: "1HZ50V", label: "Vol 50 (1s)" },
+  { symbol: "1HZ75V", label: "Vol 75 (1s)" },
+  { symbol: "1HZ100V", label: "Vol 100 (1s)" }
+];
+
+const buffers = {};
+MARKETS.forEach(m => { buffers[m.symbol] = []; });
+
+let selectedSymbol = "R_100";
+let windowSize = 50;
+let ws = null;
+let simTimer = null;
+
+const appIdInput = document.getElementById("appIdInput");
+const endpointSelect = document.getElementById("endpointSelect");
+const connectBtn = document.getElementById("connectBtn");
+const statusPill = document.getElementById("statusPill");
+const hbPill = document.getElementById("hbPill");
+const logBox = document.getElementById("logBox");
+const marketGrid = document.getElementById("marketGrid");
+const digitGrid = document.getElementById("digitGrid");
+
+function log(msg) {
+  const now = new Date().toTimeString().split(" ")[0];
+  const line = document.createElement("div");
+  line.textContent = `[${now}] ${msg}`;
+  logBox.appendChild(line);
+  logBox.scrollTop = logBox.scrollHeight;
+}
+
+function lastDigitFromQuote(quote) {
+  const s = String(quote);
+  const clean = s.includes(".") ? s.replace(/0+$/, "").replace(/\.$/, "") : s;
+  const ch = clean.slice(-1);
+  return /[0-9]/.test(ch) ? Number(ch) : 0;
+}
+
+function pushTick(symbol, quote, epochSec) {
+  const digit = lastDigitFromQuote(quote);
+  const arr = buffers[symbol];
+  arr.push({ quote: Number(quote), digit, epoch: epochSec || Math.floor(Date.now() / 1000) });
+  if (arr.length > 150) arr.shift();
+
+  const timeStr = new Date((epochSec || Math.floor(Date.now() / 1000)) * 1000).toLocaleTimeString();
+  hbPill.textContent = `Heartbeat: ${symbol} • ${Number(quote).toFixed(2)} (${timeStr})`;
+
+  if (symbol === selectedSymbol) {
+    document.getElementById("activeMarketTitle").textContent = `${symbol} Scanner`;
+    document.getElementById("activeTickMeta").textContent = `Last Tick: ${timeStr} • Window: ${windowSize}t`;
+    document.getElementById("activeQuote").textContent = Number(quote).toFixed(2);
+    document.getElementById("lastDigitBadge").textContent = `Last Digit: ${digit}`;
+    renderDigits();
+  }
+  renderMarkets();
+}
+
+function renderMarkets() {
+  marketGrid.innerHTML = "";
+  MARKETS.forEach(m => {
+    const arr = buffers[m.symbol];
+    const lastD = arr.length ? arr[arr.length - 1].digit : "-";
+    const div = document.createElement("div");
+    div.className = "m-card" + (m.symbol === selectedSymbol ? " active" : "");
+    div.innerHTML = `<div class="m-top"><span>${m.label}</span><span>${lastD}</span></div><div class="m-buf">Buf ${arr.length}/150</div>`;
+    div.onclick = () => {
+      selectedSymbol = m.symbol;
+      renderMarkets();
+      renderDigits();
+      if (arr.length) {
+        const last = arr[arr.length - 1];
+        document.getElementById("activeMarketTitle").textContent = `${m.label} (${m.symbol})`;
+        document.getElementById("activeQuote").textContent = last.quote.toFixed(2);
+        document.getElementById("lastDigitBadge").textContent = `Last Digit: ${last.digit}`;
+      }
+    };
+    marketGrid.appendChild(div);
+  });
+}
+
+function renderDigits() {
+  const arr = buffers[selectedSymbol].slice(-windowSize);
+  const total = arr.length || 1;
+  const counts = Array(10).fill(0);
+  arr.forEach(t => { counts[t.digit] += 1; });
+
+  digitGrid.innerHTML = "";
+  for (let d = 0; d <= 9; d++) {
+    const pct = ((counts[d] / total) * 100).toFixed(1);
+    const box = document.createElement("div");
+    box.className = "d-box";
+    box.innerHTML = `<div class="d-num">${d}</div><div class="d-pct">${pct}%</div><div class="d-cnt">${counts[d]}/${arr.length}</div>`;
+    digitGrid.appendChild(box);
+  }
+}
+
+function startSimFallback(reason) {
+  if (simTimer) clearInterval(simTimer);
+  statusPill.textContent = "Demo Sim Mode";
+  statusPill.className = "pill sim";
+  log(`Sim active (${reason}).`);
+  let q = 380.12;
+  simTimer = setInterval(() => {
+    const sym = MARKETS[Math.floor(Math.random() * MARKETS.length)].symbol;
+    q = Math.max(10, q + (Math.random() - 0.49) * 0.45);
+    pushTick(sym, q.toFixed(2), Math.floor(Date.now() / 1000));
+  }, 900);
+}
+
+function connectWS() {
+  if (simTimer) { clearInterval(simTimer); simTimer = null; }
+  if (ws) { try { ws.close(); } catch (e) {} ws = null; }
+
+  const rawId = appIdInput.value.trim();
+  const baseUrl = endpointSelect.value;
+  const isPublic = baseUrl.includes("/public");
+  const url = isPublic ? baseUrl : `${baseUrl}?app_id=${encodeURIComponent(rawId || "1089")}`;
+
+  statusPill.textContent = "Connecting...";
+  statusPill.className = "pill sim";
+  log(`Connecting to ${url}`);
+
+  try {
+    ws = new WebSocket(url);
+  } catch (err) {
+    log(`WebSocket blocked/error: ${err.message}`);
+    startSimFallback("WS unavailable in this environment");
+    return;
+  }
+
+  ws.onopen = () => {
+    statusPill.textContent = isPublic ? "LIVE WS • Public Feed" : "LIVE WS • Connected";
+    statusPill.className = "pill";
+    log("WebSocket connected. Subscribing to 10 volatility indices...");
+    MARKETS.forEach(m => {
+      ws.send(JSON.stringify({ ticks_history: m.symbol, end: "latest", count: 150, style: "ticks", subscribe: 1 }));
+    });
+  };
+
+  ws.onmessage = (evt) => {
+    try {
+      const data = JSON.parse(evt.data);
+      if (data.error) {
+        log(`API error: ${data.error.message || JSON.stringify(data.error)}`);
+        return;
+      }
+      if (data.history && Array.isArray(data.history.prices)) {
+        const sym = data.echo_req && data.echo_req.ticks_history ? data.echo_req.ticks_history : selectedSymbol;
+        const prices = data.history.prices;
+        const times = data.history.times || [];
+        prices.forEach((p, i) => pushTick(sym, p, times[i]));
+        log(`Loaded ${prices.length} ticks for ${sym}`);
+      } else if (data.tick && data.tick.symbol) {
+        pushTick(data.tick.symbol, data.tick.quote, data.tick.epoch);
+      }
+    } catch (e) {}
+  };
+
+  ws.onerror = () => {
+    log("WebSocket transport error.");
+  };
+
+  ws.onclose = () => {
+    if (!simTimer) startSimFallback("Connection closed");
+  };
+}
+
+[25, 50, 100, 150].forEach(w => {
+  document.getElementById("w" + w).onclick = () => {
+    windowSize = w;
+    renderDigits();
+  };
+});
+
+connectBtn.onclick = connectWS;
+renderMarkets();
+renderDigits();
+connectWS();
+</script>
+</body>
+</html>
